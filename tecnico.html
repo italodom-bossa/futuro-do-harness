@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>O Harness — A nova camada de arquitetura da IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Inter:wght@300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* paleta — papel quente + tintas vetoriais */
+  --paper:#F4F1EA;        /* fundo base */
+  --paper-2:#FBFAF6;      /* seções alternadas / cards */
+  --paper-3:#ECE7DB;      /* faixas de destaque */
+  --ink:#1A1814;          /* texto principal */
+  --ink-soft:#5A554B;     /* texto secundário */
+  --ink-faint:#928B7C;    /* legendas */
+  --line:#D8D2C4;         /* bordas */
+  --coral:#FF5436;        /* acento primário */
+  --blue:#2D5BFF;
+  --violet:#7B5CFF;
+  --green:#0E9F6E;
+  --amber:#E8920C;
+  --pink:#E0457B;
+  --radius:18px;
+  --maxw:1120px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  font-size:17px;line-height:1.65;
+  font-weight:380;
+  -webkit-font-smoothing:antialiased;
+  /* grid pontilhado sutil de fundo */
+  background-image:radial-gradient(var(--line) 0.6px, transparent 0.6px);
+  background-size:26px 26px;
+  background-attachment:fixed;
+  overflow-x:hidden;
+}
+/* ---------- progress bar de leitura ---------- */
+#progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:999;
+  background:linear-gradient(90deg,var(--coral),var(--violet),var(--blue));}
+
+/* ---------- tipografia ---------- */
+h1,h2,h3,h4{font-family:'Fraunces',Georgia,serif;font-weight:600;line-height:1.08;letter-spacing:-0.015em;color:var(--ink)}
+.serif{font-family:'Fraunces',Georgia,serif}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;
+  letter-spacing:0.22em;text-transform:uppercase;color:var(--ink-faint)}
+.lead{font-size:21px;line-height:1.6;color:var(--ink-soft);font-weight:380}
+a{color:var(--blue);text-decoration:none}
+
+/* ---------- layout ---------- */
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 32px}
+section{padding:96px 0;position:relative}
+.section-alt{background:var(--paper-2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.divider-flow{height:80px}
+
+/* número de seção */
+.sec-head{display:flex;align-items:baseline;gap:18px;margin-bottom:14px}
+.sec-num{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;
+  color:var(--coral);border:1.5px solid var(--coral);border-radius:30px;padding:3px 12px}
+
+/* ---------- HERO ---------- */
+.hero{min-height:96vh;display:flex;flex-direction:column;justify-content:center;
+  position:relative;overflow:hidden;padding:80px 0}
+.hero h1{font-size:clamp(48px,8vw,104px);font-weight:560;line-height:0.98}
+.hero .accent{font-style:italic;color:var(--coral)}
+.hero-svg{position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:0.9;pointer-events:none}
+.hero .wrap{position:relative;z-index:2}
+
+/* ---------- LINHAS TRACEJADAS EM MOVIMENTO (marching ants) ---------- */
+/* aplique .flow em qualquer <path>/<line> SVG com stroke-dasharray definido */
+.flow{stroke-dasharray:7 9;animation:march 1.1s linear infinite}
+.flow-slow{stroke-dasharray:2 10;animation:march 2.4s linear infinite}
+@keyframes march{to{stroke-dashoffset:-32}}
+/* nós pulsando */
+.node{animation:pulse 2.6s ease-in-out infinite}
+.node:nth-child(2n){animation-delay:.5s}
+.node:nth-child(3n){animation-delay:1.1s}
+@keyframes pulse{0%,100%{r:5;opacity:.55}50%{r:8;opacity:1}}
+/* desenho progressivo de traço */
+.draw{stroke-dasharray:1400;stroke-dashoffset:1400;animation:draw 3s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* faixa divisória com linha fluindo entre seções */
+.flowline{display:block;width:100%;height:60px}
+
+/* ---------- CARDS / GRIDS ---------- */
+.grid{display:grid;gap:22px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:880px){.g2,.g3,.g4{grid-template-columns:1fr}}
+
+.card{background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
+  padding:28px;position:relative;transition:transform .25s ease, box-shadow .25s ease}
+.card:hover{transform:translateY(-4px);box-shadow:0 18px 40px -24px rgba(0,0,0,.25)}
+.card .ico{width:46px;height:46px;margin-bottom:16px}
+.card h3{font-size:21px;margin-bottom:8px}
+.card p{color:var(--ink-soft);font-size:15.5px}
+.card .tag{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-faint)}
+
+/* barra de acento no topo do card */
+.card.accent-coral{border-top:3px solid var(--coral)}
+.card.accent-blue{border-top:3px solid var(--blue)}
+.card.accent-violet{border-top:3px solid var(--violet)}
+.card.accent-green{border-top:3px solid var(--green)}
+.card.accent-amber{border-top:3px solid var(--amber)}
+
+/* ---------- STAT (número grande) ---------- */
+.stat{padding:8px 0}
+.stat .num{font-family:'Fraunces',serif;font-size:clamp(40px,5.5vw,68px);font-weight:600;
+  line-height:1;letter-spacing:-0.02em}
+.stat .num.coral{color:var(--coral)} .stat .num.blue{color:var(--blue)}
+.stat .num.violet{color:var(--violet)} .stat .num.green{color:var(--green)} .stat .num.amber{color:var(--amber)}
+.stat .lbl{margin-top:10px;font-size:14.5px;color:var(--ink-soft);max-width:30ch}
+.stat .src{margin-top:6px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint)}
+
+/* ---------- PULL QUOTE ---------- */
+.quote{font-family:'Fraunces',serif;font-style:italic;font-weight:400;
+  font-size:clamp(26px,3.6vw,40px);line-height:1.28;letter-spacing:-0.01em;
+  max-width:18ch;color:var(--ink)}
+.quote.full{max-width:24ch}
+.quote .mark{color:var(--coral)}
+.quote-cite{margin-top:18px;font-family:'JetBrains Mono',monospace;font-size:12px;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+
+/* ---------- TABELA COMPARATIVA ---------- */
+.ctable{width:100%;border-collapse:collapse;font-size:14.5px}
+.ctable th,.ctable td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.ctable thead th{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-faint);font-weight:500}
+.ctable tbody th{font-weight:600;color:var(--ink);font-family:'Inter',sans-serif}
+.ctable tr:hover td{background:var(--paper-3)}
+
+/* ---------- TIMELINE ---------- */
+.tl{position:relative;padding-left:0}
+.tl-item{display:grid;grid-template-columns:120px 1fr;gap:24px;padding:22px 0;border-top:1px solid var(--line)}
+.tl-item .yr{font-family:'Fraunces',serif;font-size:30px;font-weight:600;color:var(--coral)}
+.tl-item h4{font-size:18px;margin-bottom:4px}
+.tl-item p{font-size:15px;color:var(--ink-soft)}
+@media(max-width:680px){.tl-item{grid-template-columns:1fr;gap:6px}}
+
+/* ---------- BADGE / PILL ---------- */
+.pill{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;
+  letter-spacing:.08em;padding:4px 11px;border-radius:30px;border:1px solid var(--line);
+  color:var(--ink-soft);background:var(--paper-2)}
+.pill.warn{color:var(--amber);border-color:var(--amber)}
+.pill.hot{color:var(--coral);border-color:var(--coral)}
+
+/* fade-in on scroll */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease, transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+
+/* footer fontes */
+.sources{font-size:12.5px;color:var(--ink-faint);line-height:1.9}
+.sources b{color:var(--ink-soft)}
+
+/* nota de ceticismo */
+.skeptic{border-left:3px solid var(--amber);background:rgba(232,146,12,.06);
+  padding:14px 18px;border-radius:0 12px 12px 0;font-size:14.5px;color:var(--ink-soft)}
+.skeptic b{color:var(--amber)}
+@media print{.card:hover{transform:none;box-shadow:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<!-- ============================================================ -->
+<!-- HERO -->
+<!-- ============================================================ -->
+<header class="hero">
+  <svg class="hero-svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#FF5436"/><stop offset="1" stop-color="#7B5CFF"/>
+      </linearGradient>
+      <radialGradient id="core" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#FF5436" stop-opacity="0.9"/><stop offset="1" stop-color="#FF5436" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <!-- núcleo (modelo) ao centro com componentes do harness orbitando -->
+    <circle cx="600" cy="400" r="120" fill="url(#core)"/>
+    <g fill="none" stroke="url(#g1)" stroke-width="1.4" opacity="0.55">
+      <path class="flow"      d="M600,400 C420,300 240,260 150,200"/>
+      <path class="flow-slow" d="M600,400 C800,300 980,260 1060,200"/>
+      <path class="flow"      d="M600,400 C420,520 260,560 160,640"/>
+      <path class="flow-slow" d="M600,400 C800,520 980,560 1060,640"/>
+      <path class="flow"      d="M600,400 C600,240 600,160 600,90"/>
+      <path class="flow-slow" d="M600,400 C600,560 600,660 600,720"/>
+      <path class="flow"      d="M150,200 C300,420 320,520 160,640"/>
+      <path class="flow-slow" d="M1060,200 C920,420 900,520 1060,640"/>
+    </g>
+    <g>
+      <circle cx="600" cy="400" r="14" fill="#FF5436"/>
+      <circle class="node" cx="150" cy="200" r="6" fill="#2D5BFF"/>
+      <circle class="node" cx="1060" cy="200" r="6" fill="#7B5CFF"/>
+      <circle class="node" cx="160" cy="640" r="6" fill="#0E9F6E"/>
+      <circle class="node" cx="1060" cy="640" r="6" fill="#E8920C"/>
+      <circle class="node" cx="600" cy="90" r="6" fill="#E0457B"/>
+      <circle class="node" cx="600" cy="720" r="6" fill="#2D5BFF"/>
+    </g>
+  </svg>
+  <div class="wrap">
+    <p class="eyebrow reveal">Documento técnico · Camada de harness · Estamos em 2026</p>
+    <h1 class="reveal">O <span class="accent">Harness</span></h1>
+    <p class="lead reveal" style="max-width:56ch;margin-top:24px">
+      A nova camada de arquitetura da IA — e para onde ela se expande até 2030.
+      O modelo virou commodity; a engenharia ao redor dele virou a disputa.
+    </p>
+    <div class="reveal" style="margin-top:28px;display:flex;flex-wrap:wrap;gap:10px">
+      <span class="pill hot">Agent = Model + Harness</span>
+      <span class="pill">Harness Engineering</span>
+      <span class="pill">2027 → 2030</span>
+      <span class="pill warn">Hype vs. realidade</span>
+    </div>
+    <p class="eyebrow reveal" style="margin-top:26px">Documento por Italo Domingues · italo@bossabox.com</p>
+  </div>
+</header>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 01 — A TESE -->
+<!-- ============================================================ -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">01</span><p class="eyebrow">A tese</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:18ch;margin-bottom:30px">O gargalo não é o modelo. É o harness.</h2>
+    <div class="grid g2" style="align-items:start">
+      <div class="reveal">
+        <p class="lead" style="margin-bottom:22px">
+          <b>Agent = Model + Harness.</b> A capacidade bruta do modelo deixou de ser o fator
+          limitante. O que decide se um agente chega a produção é o <i>harness</i> — o conjunto
+          de regras, ferramentas, memória, contexto e guardrails que envolve o LLM. É ali que
+          mora o gargalo.
+        </p>
+        <p style="color:var(--ink-soft);margin-bottom:18px">
+          A mudança de paradigma é estrutural: saímos de software <b>determinístico</b>
+          (você escreve a instrução, a máquina executa) para um regime
+          <b>probabilístico e declarativo</b> — você descreve o resultado desejado e o sistema
+          infere o caminho. Karpathy chamou isso de <b>"Software 3.0"</b> (jun/2025):
+          <i>o prompt é o programa</i>, e a linguagem natural vira a superfície de programação.
+        </p>
+        <div class="skeptic">
+          <b>Ceticismo:</b> circula em blogs de 2026 a alegação de que "até 88% dos projetos
+          de agentes não chegam a produção, ~65% por defeito de harness". Os números aparecem
+          sem metodologia auditável — trate como <b>sinal</b> de que o harness é o ponto frágil,
+          não como fato medido.
+        </div>
+      </div>
+      <div class="reveal">
+        <svg viewBox="0 0 460 360" width="100%" aria-hidden="true" style="border:1px solid var(--line);border-radius:18px;background:var(--paper-2)">
+          <text x="30" y="40" font-family="JetBrains Mono" font-size="12" fill="#928B7C" letter-spacing="2">DETERMINÍSTICO → PROBABILÍSTICO</text>
+          <rect x="30" y="70" width="180" height="40" rx="8" fill="none" stroke="#D8D2C4" stroke-width="1.5"/>
+          <text x="120" y="95" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#5A554B">instrução exata</text>
+          <line class="flow" x1="120" y1="110" x2="120" y2="150" stroke="#2D5BFF" stroke-width="1.5"/>
+          <rect x="30" y="150" width="180" height="40" rx="8" fill="none" stroke="#D8D2C4" stroke-width="1.5"/>
+          <text x="120" y="175" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#5A554B">saída previsível</text>
+          <rect x="250" y="70" width="180" height="40" rx="8" fill="none" stroke="#FF5436" stroke-width="1.5"/>
+          <text x="340" y="95" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#FF5436">resultado desejado</text>
+          <path class="flow" d="M340,110 C300,130 380,135 340,150" fill="none" stroke="#FF5436" stroke-width="1.5"/>
+          <rect x="250" y="150" width="180" height="40" rx="8" fill="none" stroke="#7B5CFF" stroke-width="1.5"/>
+          <text x="340" y="175" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#7B5CFF">caminho inferido</text>
+          <text x="30" y="250" font-family="Fraunces" font-style="italic" font-size="22" fill="#1A1814">o prompt é o programa</text>
+          <text x="30" y="290" font-family="JetBrains Mono" font-size="11" fill="#928B7C">Karpathy · "Software 3.0" · jun/2025</text>
+          <line class="flow-slow" x1="30" y1="310" x2="430" y2="310" stroke="#D8D2C4" stroke-width="1.2"/>
+        </svg>
+        <p class="src" style="margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint)">Fonte: Adnan Masood (Medium, abr/2026); NxCode "Harness Engineering 2026"; Andrej Karpathy (jun/2025).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow-slow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 02 — ANATOMIA DO HARNESS -->
+<!-- ============================================================ -->
+<section class="section-alt">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">02</span><p class="eyebrow">Anatomia · 2026</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:16ch;margin-bottom:30px">As peças que envolvem o modelo.</h2>
+    <p class="lead reveal" style="max-width:62ch;margin-bottom:40px">
+      Um harness não é um produto único — é uma composição. No centro, o LLM. Ao redor,
+      componentes que controlam o que ele vê, o que pode fazer e o que lembra. Cada um é
+      uma alavanca de engenharia.
+    </p>
+
+    <div class="reveal" style="margin-bottom:48px">
+      <svg viewBox="0 0 1100 360" width="100%" aria-hidden="true">
+        <circle cx="550" cy="180" r="62" fill="none" stroke="#FF5436" stroke-width="2"/>
+        <text x="550" y="176" text-anchor="middle" font-family="Fraunces" font-size="20" fill="#1A1814">LLM</text>
+        <text x="550" y="198" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#928B7C">núcleo</text>
+        <g fill="none" stroke-width="1.4" opacity="0.7">
+          <path class="flow" stroke="#2D5BFF" d="M550,118 C550,70 320,70 180,70"/>
+          <path class="flow-slow" stroke="#7B5CFF" d="M612,180 C820,180 900,70 980,70"/>
+          <path class="flow" stroke="#0E9F6E" d="M612,180 C880,180 920,180 1000,180"/>
+          <path class="flow-slow" stroke="#E8920C" d="M612,180 C820,180 900,290 980,290"/>
+          <path class="flow" stroke="#E0457B" d="M550,242 C550,290 320,290 180,290"/>
+          <path class="flow-slow" stroke="#2D5BFF" d="M488,180 C280,180 200,180 120,180"/>
+        </g>
+        <g font-family="JetBrains Mono" font-size="11">
+          <rect x="60" y="52" width="120" height="34" rx="8" fill="#FBFAF6" stroke="#2D5BFF"/><text x="120" y="74" text-anchor="middle" fill="#2D5BFF">rules</text>
+          <rect x="900" y="52" width="120" height="34" rx="8" fill="#FBFAF6" stroke="#7B5CFF"/><text x="960" y="74" text-anchor="middle" fill="#7B5CFF">skills</text>
+          <rect x="980" y="163" width="100" height="34" rx="8" fill="#FBFAF6" stroke="#0E9F6E"/><text x="1030" y="185" text-anchor="middle" fill="#0E9F6E">MCP</text>
+          <rect x="900" y="272" width="120" height="34" rx="8" fill="#FBFAF6" stroke="#E8920C"/><text x="960" y="294" text-anchor="middle" fill="#E8920C">memória</text>
+          <rect x="60" y="272" width="120" height="34" rx="8" fill="#FBFAF6" stroke="#E0457B"/><text x="120" y="294" text-anchor="middle" fill="#E0457B">contexto</text>
+          <rect x="20" y="163" width="100" height="34" rx="8" fill="#FBFAF6" stroke="#2D5BFF"/><text x="70" y="185" text-anchor="middle" fill="#2D5BFF">CLIs</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="grid g3">
+      <div class="card accent-blue reveal">
+        <span class="tag">rules · AGENTS.md</span><h3>Regras do projeto</h3>
+        <p>O arquivo <span class="mono">AGENTS.md</span> virou padrão de fato (OpenAI). Define convenções, comandos e guardrails que o agente lê antes de agir. <b>60.000+ projetos</b> adotaram (dez/2025).</p>
+      </div>
+      <div class="card accent-violet reveal">
+        <span class="tag">skills · SKILL.md</span><h3>Skills</h3>
+        <p>Carregamento progressivo de capacidades via <span class="mono">SKILL.md</span>. Podem <b>embutir executáveis</b> — ou seja, superfície de ataque. Estudo achou <b>26,1%</b> das skills com ≥1 vulnerabilidade; <b>40,6%</b> nas que trazem scripts.</p>
+      </div>
+      <div class="card accent-green reveal">
+        <span class="tag">MCP</span><h3>Agente ↔ ferramenta</h3>
+        <p>Protocolo de conexão a ferramentas (<span class="mono">stdio</span> vs <span class="mono">HTTP</span>). Já passa de <b>10k+ servidores</b> e <b>97M downloads/mês</b>. É a "nova API" do ecossistema agêntico.</p>
+      </div>
+      <div class="card accent-coral reveal">
+        <span class="tag">spec-driven</span><h3>Spec antes de código</h3>
+        <p>Pipeline negócio/PRD → arquitetura/TRD → tarefas → testes → execução → QA. O agente segue uma especificação versionada em vez de improvisar.</p>
+      </div>
+      <div class="card accent-amber reveal">
+        <span class="tag">plan mode</span><h3>Plano antes do diff</h3>
+        <p>O agente propõe um plano; o humano valida o <i>plano</i>, não o diff de 800 linhas. Validar a intenção é mais barato que auditar a implementação.</p>
+      </div>
+      <div class="card accent-blue reveal">
+        <span class="tag">sub-agents</span><h3>Sub-agentes</h3>
+        <p>Sintetizar do sintetizado: um agente delega a sub-agentes que devolvem resumos. Preserva a janela de contexto do orquestrador.</p>
+      </div>
+      <div class="card accent-violet reveal">
+        <span class="tag">worktree</span><h3>Paralelismo via worktree</h3>
+        <p>Múltiplas árvores git (<span class="mono">git worktree</span>) permitem rodar vários agentes em paralelo, cada um em sua branch isolada.</p>
+      </div>
+      <div class="card accent-green reveal">
+        <span class="tag">reasoning effort</span><h3>Esforço dosado</h3>
+        <p>Raciocínio <b>alto no plano</b>, <b>baixo na execução</b>. Gastar tokens de reasoning onde decide, economizar onde só transcreve.</p>
+      </div>
+      <div class="card accent-coral reveal">
+        <span class="tag">context engineering</span><h3>Engenharia de contexto</h3>
+        <p>Karpathy/Lütke (jun/2025): "preencher a janela com a informação <i>certa</i> para o próximo passo". Não é prompt — é curadoria do que entra na RAM do modelo.</p>
+      </div>
+      <div class="card accent-amber reveal">
+        <span class="tag">memória multicamada</span><h3>Memória em camadas</h3>
+        <p>Session / long-term / episodic / <b>sleep-time</b> (consolidação em background, à la Letta — termo técnico; "sonho" é só metáfora). Cada camada com TTL e custo próprios.</p>
+      </div>
+      <div class="card accent-blue reveal">
+        <span class="tag">CLIs vs MCP</span><h3>CLI no lugar do MCP</h3>
+        <p>Muitas vezes <span class="mono">psql</span>/<span class="mono">gh</span>/<span class="mono">aws</span> substituem um servidor MCP. Trade-off: <b>CLI = eficiência/tokens</b>; <b>MCP = governança/multiusuário</b>.</p>
+        <p class="src" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint);margin-top:8px">Fonte: mariozechner, ago/2025.</p>
+      </div>
+      <div class="card accent-violet reveal" style="display:flex;flex-direction:column;justify-content:center;background:var(--paper-3)">
+        <p class="eyebrow" style="margin-bottom:8px">Síntese</p>
+        <p style="color:var(--ink-soft)">Onze alavancas. Nenhuma delas é "o modelo". Quem domina a composição vence a quem só troca de modelo.</p>
+      </div>
+    </div>
+    <p class="src reveal" style="margin-top:24px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint)">Fontes: OpenAI (AGENTS.md); arXiv 2601.10338 (vulnerabilidades em skills); Anthropic/Pento (MCP); Karpathy &amp; Lütke (context engineering); Letta (sleep-time); mariozechner (CLI vs MCP).</p>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 03 — O HARNESS É O SO DO SOFTWARE -->
+<!-- ============================================================ -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">03</span><p class="eyebrow">LLM as OS</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:18ch;margin-bottom:30px">O harness é o sistema operacional do software.</h2>
+    <div class="grid g2" style="align-items:center">
+      <div class="reveal">
+        <p class="lead" style="margin-bottom:20px">
+          A analogia que organiza tudo: <b>LLM = CPU</b>, <b>janela de contexto = RAM</b>,
+          <b>harness = SO</b>. Como um kernel, o harness gerencia I/O, memória e scheduling —
+          decide o que entra na RAM, quando chamar uma syscall (tool/MCP), e como agendar tarefas.
+        </p>
+        <p style="color:var(--ink-soft);margin-bottom:20px">
+          A fronteira competitiva que emerge daí é o <b>"Environment Engineering"</b>:
+          redesenhar APIs, bancos e interfaces para a <i>legibilidade do agente</i> — não para o
+          humano. Quem expõe um ambiente legível para máquinas captura a produtividade do agente.
+        </p>
+        <blockquote class="quote reveal"><span class="mark">"</span>O harness agora é arquitetura. MCP é a nova API.<span class="mark">"</span>
+          <div class="quote-cite">— Síntese da imersão</div>
+        </blockquote>
+        <p class="src" style="margin-top:18px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint)">Fonte: Medium (decodingai), abr/2026.</p>
+      </div>
+      <div class="reveal">
+        <svg viewBox="0 0 480 420" width="100%" aria-hidden="true" style="border:1px solid var(--line);border-radius:18px;background:var(--paper-2)">
+          <text x="30" y="36" font-family="JetBrains Mono" font-size="11" fill="#928B7C" letter-spacing="2">AGENTE = SISTEMA OPERACIONAL</text>
+          <circle cx="240" cy="210" r="50" fill="none" stroke="#FF5436" stroke-width="2"/>
+          <text x="240" y="206" text-anchor="middle" font-family="Fraunces" font-size="15" fill="#1A1814">scheduler</text>
+          <text x="240" y="224" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#928B7C">advance()</text>
+          <g fill="none" stroke-width="1.4" opacity="0.7">
+            <path class="flow" stroke="#2D5BFF" d="M240,160 C240,110 130,100 90,80"/>
+            <path class="flow-slow" stroke="#0E9F6E" d="M290,210 C380,210 400,120 410,90"/>
+            <path class="flow" stroke="#7B5CFF" d="M290,210 C400,210 410,210 430,210"/>
+            <path class="flow-slow" stroke="#E8920C" d="M290,210 C380,210 400,300 410,330"/>
+            <path class="flow" stroke="#E0457B" d="M240,260 C240,310 130,320 90,340"/>
+          </g>
+          <g font-family="JetBrains Mono" font-size="10">
+            <rect x="30" y="62" width="120" height="32" rx="7" fill="#FBFAF6" stroke="#2D5BFF"/><text x="90" y="82" text-anchor="middle" fill="#2D5BFF">processos = tasks</text>
+            <rect x="350" y="72" width="120" height="32" rx="7" fill="#FBFAF6" stroke="#0E9F6E"/><text x="410" y="92" text-anchor="middle" fill="#0E9F6E">syscalls = tools</text>
+            <rect x="360" y="194" width="110" height="32" rx="7" fill="#FBFAF6" stroke="#7B5CFF"/><text x="415" y="214" text-anchor="middle" fill="#7B5CFF">drivers = canais</text>
+            <rect x="350" y="316" width="120" height="32" rx="7" fill="#FBFAF6" stroke="#E8920C"/><text x="410" y="336" text-anchor="middle" fill="#E8920C">memória</text>
+            <rect x="30" y="324" width="120" height="32" rx="7" fill="#FBFAF6" stroke="#E0457B"/><text x="90" y="344" text-anchor="middle" fill="#E0457B">guardrails = segurança</text>
+          </g>
+          <line class="flow-slow" x1="30" y1="392" x2="450" y2="392" stroke="#D8D2C4" stroke-width="1.2"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow-slow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 04 — A PADRONIZAÇÃO -->
+<!-- ============================================================ -->
+<section class="section-alt">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">04</span><p class="eyebrow">Governança neutra</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:18ch;margin-bottom:30px">A padronização aconteceu (2025 → 2026).</h2>
+    <p class="lead reveal" style="max-width:62ch;margin-bottom:40px">
+      O stack do harness saiu do controle de uma única empresa e foi para fundações neutras.
+      Rivais diretos passaram a colaborar nos mesmos protocolos. <span class="pill">[confirmado]</span>
+    </p>
+    <div class="tl reveal">
+      <div class="tl-item">
+        <div class="yr">dez/25</div>
+        <div><h4>Agentic AI Foundation (Linux Foundation · 09/12/2025)</h4>
+          <p>Reúne <b>MCP</b> (Anthropic) + <b>goose</b> (Block) + <b>AGENTS.md</b> (OpenAI) sob governança neutra. Membros Platinum: AWS, Anthropic, Block, Bloomberg, Cloudflare, Google, Microsoft, OpenAI — <i>rivais diretos no mesmo conselho</i>.</p></div>
+      </div>
+      <div class="tl-item">
+        <div class="yr">jun/25</div>
+        <div><h4>A2A — Agent2Agent → Linux Foundation</h4>
+          <p>Google doou o A2A à LF. <b>150+ organizações</b> (abr/2026), <b>Signed Agent Cards v1.0</b>, em produção em supply chain, finanças, seguros e IT ops. Complementa o MCP — <i>agente↔agente</i> vs <i>agente↔ferramenta</i>. O "momento USB-C da interoperabilidade".</p></div>
+      </div>
+      <div class="tl-item">
+        <div class="yr">dez/25</div>
+        <div><h4>AGENTS.md como padrão de fato</h4>
+          <p><b>60.000+ projetos</b> adotaram o formato. Um arquivo, lido por múltiplos harnesses.</p></div>
+      </div>
+      <div class="tl-item">
+        <div class="yr">2026</div>
+        <div><h4>MCP roadmap</h4>
+          <p>Primitivo <b>Tasks</b> (SEP-1686, execução assíncrona), <b>statelessness</b> (escala horizontal) e <b>enterprise-readiness</b> (audit, SSO, gateways).</p></div>
+      </div>
+      <div class="tl-item">
+        <div class="yr">fev/26</div>
+        <div><h4>NIST AI Agent Standards Initiative (17/02/2026)</h4>
+          <p>Framework de avaliação de <b>interoperabilidade</b>; apoio explícito ao ecossistema MCP. O regulador entra para padronizar a camada, não para travá-la.</p></div>
+      </div>
+    </div>
+    <p class="src reveal" style="margin-top:24px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint)">Fontes: Linux Foundation / AAIF; A2A (Linux Foundation); MCP roadmap 2026; NIST (17/02/2026); OpenAI.</p>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 05 — OS HARNESSES LÍDERES -->
+<!-- ============================================================ -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">05</span><p class="eyebrow">Estado da arte</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:16ch;margin-bottom:30px">Os harnesses líderes.</h2>
+    <table class="ctable reveal" style="margin-bottom:28px">
+      <thead><tr><th>Critério</th><th>OpenClaw</th><th>Hermes Agent</th><th>AgentOS</th></tr></thead>
+      <tbody>
+        <tr><th>Origem</th><td>Peter Steinberger</td><td>Nous Research (fev/2026)</td><td>Agno</td></tr>
+        <tr><th>Stack</th><td>Open-source, multicanal (WhatsApp/Telegram/Discord/iMessage)</td><td>TypeBox + TypeScript gateway</td><td>Runtime FastAPI multi-agente</td></tr>
+        <tr><th>Memória</th><td>Híbrida: vetorial + BM25 via FTS5; <span class="mono">soul.md</span> + <span class="mono">user.md</span>; histórico JSON-L</td><td>SQLite + FTS5; <span class="mono">SOUL.md</span> (importável do OpenClaw); multi-nível</td><td>Stateless; self-hosted</td></tr>
+        <tr><th>Diferencial</th><td>Renomeações Clawdbot→Moltbot→OpenClaw; maduro</td><td>Self-improving</td><td>Foco enterprise; em produção</td></tr>
+        <tr><th>Tração</th><td>~375k stars (mai/2026) — passou Linux e React em ~100 dias</td><td>Recém-lançado</td><td>Produção enterprise</td></tr>
+      </tbody>
+    </table>
+    <div class="grid g2" style="align-items:start">
+      <div class="reveal">
+        <div class="skeptic" style="margin-bottom:20px">
+          <b>Desambiguação:</b> "Hermes Agent" aqui é o <b>harness</b> (repo <span class="mono">hermes-agent</span>, fev/2026), <b>não</b> a série de modelos Hermes da mesma Nous Research. Nomes colidem; produtos não.
+        </div>
+        <div class="skeptic">
+          <b>Verificação:</b> não confunda <b>OpenClaw</b> (~375k stars) com <b>OpenCode</b> (SST, ~160k+). OpenCode <b>não</b> passou o Linux (~234k stars). A façanha de "passar o Linux em ~100 dias" é do OpenClaw.
+        </div>
+      </div>
+      <div class="reveal">
+        <div class="stat"><div class="num coral">~375k</div><div class="lbl">stars do OpenClaw (mai/2026) — software mais estrelado do GitHub, excluindo agregadores.</div><div class="src">Fonte: GitHub Ranking, mai/2026</div></div>
+        <div class="stat" style="margin-top:18px"><div class="num blue">US$50M</div><div class="lbl">Série A da Nous Research, a US$1bi de token valuation.</div><div class="src">Fonte: Paradigm / Fortune, abr/2025</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow-slow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 06 — TRAJETÓRIA DA AUTONOMIA -->
+<!-- ============================================================ -->
+<section class="section-alt">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">06</span><p class="eyebrow">Autonomia · METR</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:18ch;margin-bottom:30px">A trajetória da autonomia está acelerando.</h2>
+    <div class="reveal" style="margin-bottom:40px">
+      <svg viewBox="0 0 1100 320" width="100%" aria-hidden="true">
+        <line x1="60" y1="280" x2="1040" y2="280" stroke="#D8D2C4" stroke-width="1.5"/>
+        <line x1="60" y1="40" x2="60" y2="280" stroke="#D8D2C4" stroke-width="1.5"/>
+        <text x="46" y="50" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#928B7C">horas</text>
+        <text x="46" y="276" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#928B7C">min</text>
+        <path class="flow" d="M60,270 C260,250 420,210 560,150 C700,100 840,70 1040,46" fill="none" stroke="#FF5436" stroke-width="2.2"/>
+        <g fill="#FF5436">
+          <circle class="node" cx="260" cy="250" r="5"/>
+          <circle class="node" cx="560" cy="150" r="5" fill="#7B5CFF"/>
+          <circle class="node" cx="840" cy="68" r="5" fill="#2D5BFF"/>
+          <circle class="node" cx="1010" cy="50" r="5" fill="#0E9F6E"/>
+        </g>
+        <text x="560" y="135" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#7B5CFF">doubling ~89 dias</text>
+        <text x="1010" y="38" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#0E9F6E">320 min (Opus 4.5)</text>
+        <text x="120" y="300" font-family="JetBrains Mono" font-size="10" fill="#928B7C">2023</text>
+        <text x="560" y="300" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#928B7C">2025</text>
+        <text x="1010" y="300" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#928B7C">2026</text>
+      </svg>
+    </div>
+    <div class="grid g3">
+      <div class="stat reveal"><div class="num coral">~7 meses</div><div class="lbl">o horizonte de tarefa que agentes completam com 50% de sucesso DOBRAVA a cada ~7 meses, historicamente.</div><div class="src">Fonte: METR · Time Horizon 1.1 · 29/01/2026</div></div>
+      <div class="stat reveal"><div class="num violet">~89 dias</div><div class="lbl">o doubling ACELEROU para ~3 meses desde 2024 — a curva ficou mais íngreme.</div><div class="src">Fonte: METR · 29/01/2026</div></div>
+      <div class="stat reveal"><div class="num blue">320 min</div><div class="lbl">horizonte do Claude Opus 4.5 ≈ 5,3h de trabalho humano numa única tarefa.</div><div class="src">Fonte: METR / Anthropic</div></div>
+    </div>
+    <div class="skeptic reveal" style="margin-top:32px">
+      <b>Benchmark contaminado:</b> a OpenAI <b>parou de avaliar no SWE-bench Verified</b> (23/02/2026). Motivo: <b>≥59,4%</b> dos testes apresentam falhas e há <b>contaminação em todos os modelos de fronteira</b>; <b>solution leakage de 32,67%</b>. O topo do Verified (~80,9%, Opus 4.5) é, em parte, memorização. Migração para <b>SWE-bench Pro</b> (topo ~45,9%) + <b>Terminal-Bench</b>.
+      <span style="display:block;margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint)">Fontes: OpenAI; codeant.ai; morphllm.</span>
+    </div>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 07 — O FUTURO DO HARNESS: 2027 -->
+<!-- ============================================================ -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">07</span><p class="eyebrow">O futuro · 2027</p></div>
+    <h2 class="reveal" style="font-size:clamp(34px,5.5vw,60px);max-width:16ch;margin-bottom:20px">2027: o harness deixa de ser ferramenta e vira plataforma.</h2>
+    <p class="lead reveal" style="max-width:60ch;margin-bottom:36px">A seção mais importante deste documento. O que muda em ~18 meses — com fonte para cada número e marca de projeção.</p>
+
+    <div class="reveal" style="margin-bottom:44px">
+      <svg viewBox="0 0 1100 140" width="100%" aria-hidden="true">
+        <line class="flow" x1="60" y1="70" x2="1040" y2="70" stroke="#FF5436" stroke-width="2"/>
+        <g>
+          <circle class="node" cx="120" cy="70" r="7" fill="#FF5436"/>
+          <circle class="node" cx="360" cy="70" r="7" fill="#7B5CFF"/>
+          <circle class="node" cx="600" cy="70" r="7" fill="#2D5BFF"/>
+          <circle class="node" cx="840" cy="70" r="7" fill="#0E9F6E"/>
+          <circle class="node" cx="1000" cy="70" r="7" fill="#E8920C"/>
+        </g>
+        <text x="120" y="45" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#928B7C">2026</text>
+        <text x="1000" y="45" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#928B7C">2027</text>
+        <text x="360" y="105" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#7B5CFF">IDE opcional</text>
+        <text x="600" y="105" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#2D5BFF">multi-agente padrão</text>
+        <text x="840" y="105" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#0E9F6E">contexto 10M</text>
+      </svg>
+    </div>
+
+    <div class="grid g2">
+      <div class="stat reveal"><div class="num coral">65%+</div><div class="lbl">das equipes de eng. que usam agentic coding tratarão a <b>IDE como opcional</b>. <span class="pill warn">[projeção]</span></div><div class="src">Fonte: Gartner, mai/2026</div></div>
+      <div class="stat reveal"><div class="num blue">1/3</div><div class="lbl">das implementações de IA agêntica serão <b>multi-agente</b>; colaboração inter-agentes vira capacidade padrão; 70% dos sistemas multi-agente usarão agentes especializados. <span class="pill warn">[projeção]</span></div><div class="src">Fonte: Gartner</div></div>
+      <div class="stat reveal"><div class="num violet">10x</div><div class="lbl">metade das empresas usará agentes; nas G2000, uso 10x e tokens/API <b>1000x</b> (empresa com 5 agentes em 2025 → 50 em 2027). <span class="pill warn">[projeção]</span></div><div class="src">Fonte: IDC FutureScape 2026</div></div>
+      <div class="stat reveal"><div class="num green">~100x</div><div class="lbl">inferência nível GPT-5.2 mais barata até fim de 2027 — <b>meta declarada</b> de Altman, não fato. <span class="pill hot">[meta]</span></div><div class="src">Fonte: OpenAI (Sam Altman)</div></div>
+      <div class="stat reveal"><div class="num amber">10M</div><div class="lbl">janelas de contexto em tokens, em modelos especializados — após 1M GA em Opus/Sonnet 4.6 (mar/2026). <span class="pill warn">[projeção]</span></div><div class="src">Fonte: Anthropic (1M GA, mar/2026)</div></div>
+      <div class="stat reveal"><div class="num coral">~8h</div><div class="lbl">tarefas de dia inteiro executadas de ponta a ponta em 2027 (long-horizon). <span class="pill warn">[projeção frágil]</span></div><div class="src">Fonte: extrapolação AI Digest</div></div>
+    </div>
+    <div class="skeptic reveal" style="margin-top:28px"><b>Cautela:</b> a extrapolação long-horizon (dia inteiro em 2027) é de terceiros e <b>frágil</b> — depende de a curva METR não saturar. A meta "100x mais barato" é aspiracional, não medida.</div>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow-slow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 08 — 2028 → 2030 -->
+<!-- ============================================================ -->
+<section>
+  <div class="wrap reveal">
+    <div class="sec-head"><span class="sec-num">08</span><p class="eyebrow">O horizonte longo · 2028–2030</p></div>
+  </div>
+  <div class="wrap">
+    <div class="reveal" style="background:var(--ink);color:var(--paper);border-radius:24px;padding:52px 44px;margin-top:14px">
+      <h2 style="color:var(--paper);font-size:clamp(30px,4.5vw,48px);max-width:18ch;margin-bottom:14px">2028 → 2030: a IA agêntica deixa de ser projeto e vira infraestrutura.</h2>
+      <p style="color:#C9C3B6;max-width:60ch;margin-bottom:36px">Projeções de longo prazo — quanto mais longe, mais frágeis. Marcadas como tal.</p>
+      <div class="grid g3">
+        <div class="stat"><div class="num coral">33%</div><div class="lbl" style="color:#C9C3B6">do software corporativo com IA agêntica até 2028 (vs &lt;1% em 2024); 70% das apps de IA usando multi-agente. <span class="pill warn">[projeção]</span></div><div class="src" style="color:#928B7C">Fonte: Gartner</div></div>
+        <div class="stat"><div class="num blue">15%</div><div class="lbl" style="color:#C9C3B6">das decisões diárias tomadas de forma autônoma por agentes até 2028. <span class="pill warn">[projeção]</span></div><div class="src" style="color:#928B7C">Fonte: Gartner</div></div>
+        <div class="stat"><div class="num violet">US$15tri</div><div class="lbl" style="color:#C9C3B6">em compras B2B intermediadas por agentes; 40% dos CIOs exigirão <b>Guardian Agents</b> até 2028. <span class="pill warn">[projeção]</span></div><div class="src" style="color:#928B7C">Fonte: Gartner</div></div>
+        <div class="stat"><div class="num green">US$1,3tri</div><div class="lbl" style="color:#C9C3B6">IA agêntica &gt;26% do gasto mundial de TI em 2029. <span class="pill warn">[projeção]</span></div><div class="src" style="color:#928B7C">Fonte: IDC</div></div>
+        <div class="stat"><div class="num amber">10–15%</div><div class="lbl" style="color:#C9C3B6">do mercado de IA agêntica serão <b>Guardian Agents</b> até 2030. <span class="pill warn">[projeção]</span></div><div class="src" style="color:#928B7C">Fonte: Gartner</div></div>
+        <div class="stat"><div class="num coral">~40h→167h</div><div class="lbl" style="color:#C9C3B6">long-horizon: tarefas de <b>semana</b> (~40h) em 2028, de <b>mês</b> (~167h) em 2029. <span class="pill warn">[projeção frágil]</span></div><div class="src" style="color:#928B7C">Fonte: extrapolação AI Digest</div></div>
+      </div>
+      <p style="color:#C9C3B6;margin-top:34px;border-top:1px solid #3A352C;padding-top:24px">
+        <b style="color:var(--paper)">"Contexto infinito" em produção (2027–2028)</b> — a janela deixa de ser restrição prática e a disputa migra inteiramente para <i>o que</i> colocar nela. A engenharia de memória vira o centro de gravidade do harness.
+      </p>
+    </div>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 09 — OS 4 VETORES DE EXPANSÃO -->
+<!-- ============================================================ -->
+<section class="section-alt">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">09</span><p class="eyebrow">Vetores de expansão</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:18ch;margin-bottom:36px">Os 4 vetores em que o harness cresce.</h2>
+    <div class="grid g2">
+      <div class="card accent-coral reveal">
+        <svg class="ico" viewBox="0 0 48 48" fill="none" stroke="#FF5436" stroke-width="2">
+          <ellipse cx="24" cy="14" rx="16" ry="6"/><path class="flow" d="M8 14v20c0 3 7 6 16 6s16-3 16-6V14"/><path d="M8 24c0 3 7 6 16 6s16-3 16-6"/>
+        </svg>
+        <span class="tag">Vetor 1 · o próximo gargalo</span><h3>Memória persistente</h3>
+        <p>"A batalha migrou do <b>tamanho da janela</b> para a <b>long-term memory</b>" (Mem0). Retrieval seletivo: <b>~6.956 tokens</b>/consulta vs <b>25.000+</b> do full-context. Sleep-time compute (Letta) consolida memória em background.</p>
+        <p style="margin-top:10px"><b>Mem0</b> cobre 21 frameworks; Série A <b>US$24M</b> (out/2025).</p>
+        <p class="src" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint);margin-top:8px">Fonte: Mem0 (State of AI Agent Memory 2026); Letta.</p>
+      </div>
+      <div class="card accent-blue reveal">
+        <svg class="ico" viewBox="0 0 48 48" fill="none" stroke="#2D5BFF" stroke-width="2">
+          <path class="flow" d="M6 38C14 38 18 10 26 10s12 18 16 18"/><circle cx="6" cy="38" r="3"/><circle cx="42" cy="28" r="3"/>
+        </svg>
+        <span class="tag">Vetor 2</span><h3>Autonomia de longo horizonte</h3>
+        <p>O doubling de ~89 dias projeta a sequência: <b>horas</b> hoje → <b>dias</b> (2027) → <b>semanas</b> (2028). O harness precisa de checkpoints, retomada e supervisão assíncrona — não mais "uma tarefa por sessão".</p>
+      </div>
+      <div class="card accent-violet reveal">
+        <svg class="ico" viewBox="0 0 48 48" fill="none" stroke="#7B5CFF" stroke-width="2">
+          <circle cx="12" cy="14" r="5"/><circle cx="36" cy="14" r="5"/><circle cx="24" cy="36" r="5"/>
+          <path class="flow" d="M16 16 32 16M14 18 22 32M34 18 26 32"/>
+        </svg>
+        <span class="tag">Vetor 3</span><h3>Redes de agentes</h3>
+        <p>A2A em <b>150+ orgs</b>; agentes de fornecedores distintos cooperando; colaboração inter-agentes vira padrão até 2027. Self-improving real: <b>Darwin Gödel Machine</b> (Sakana, 20%→50% SWE-bench) e <b>AlphaEvolve</b> (DeepMind).</p>
+        <p class="src" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint);margin-top:8px">Fonte: A2A (LF); Sakana AI; DeepMind.</p>
+      </div>
+      <div class="card accent-green reveal">
+        <svg class="ico" viewBox="0 0 48 48" fill="none" stroke="#0E9F6E" stroke-width="2">
+          <path d="M24 6 40 12v10c0 11-7 17-16 20-9-3-16-9-16-20V12z"/><path class="flow" d="M17 24l5 5 9-11"/>
+        </svg>
+        <span class="tag">Vetor 4</span><h3>Governança & execução segura</h3>
+        <p><b>Guardian Agents</b> 10–15% do mercado até 2030; 40% dos CIOs até 2028; framework NIST (fev/2026). Sandboxing kernel-level: <b>Codex</b> (macOS Seatbelt / Linux Landlock+seccomp) — "único grande agente com sandbox ligado por padrão"; <b>Docker Sandboxes</b>.</p>
+      </div>
+    </div>
+    <div class="reveal" style="margin-top:28px;background:var(--paper-3);border-radius:16px;padding:24px 28px">
+      <p class="eyebrow" style="margin-bottom:8px">Faixa de custo (piso de preço)</p>
+      <p style="color:var(--ink-soft)"><b>DeepSeek V4-Pro</b> cortou <b>75%</b> (permanente, mai/2026 · US$0,435/M input). Modelos abertos — <b>Qwen / DeepSeek / GLM</b> — estabelecem o piso de preço e empurram a vantagem para a engenharia do harness, não para o acesso ao modelo.</p>
+    </div>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow-slow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 10 — RISCOS & CETICISMO -->
+<!-- ============================================================ -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">10</span><p class="eyebrow">Riscos &amp; ceticismo</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:18ch;margin-bottom:36px">O contraponto: nem tudo que reluz vira produção.</h2>
+    <div class="grid g2">
+      <div class="reveal">
+        <div class="skeptic" style="margin-bottom:20px">
+          <b>40%+ cancelados:</b> a Gartner projeta que <b>40%+ dos projetos de IA agêntica serão cancelados até 2027</b> por custo, ROI ou risco. E há <b>"agent washing"</b>: de milhares de fornecedores, só ~130 entregam agentes reais.
+        </div>
+        <div class="skeptic">
+          <b>Previsões contraditórias:</b> a própria Gartner diz <b>70% de adoção</b> e <b>40% de cancelamento</b>. O sinal verdadeiro: <i>quem dominar a camada de harness captura o valor; quem não, cancela.</i>
+        </div>
+      </div>
+      <div class="reveal">
+        <div class="skeptic" style="margin-bottom:20px">
+          <b>Benchmarks &amp; metas:</b> SWE-bench Verified foi abandonado por contaminação; "100x mais barato" é <b>meta</b>, não fato; extrapolações long-horizon (dias/semanas/mês) são de terceiros e <b>frágeis</b>.
+        </div>
+        <div class="skeptic">
+          <b>AGI 2026–27 contestada:</b> a tese de Amodei (AGI em 2026–27) é disputada — <b>LeCun discorda</b> e o próprio <b>Altman recuou em mai/2026</b>. Trate horizontes de AGI como retórica de captação, não cronograma.
+        </div>
+      </div>
+    </div>
+    <p class="src reveal" style="margin-top:24px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--ink-faint)">Fontes: Gartner; OpenAI; codeant.ai/morphllm; declarações públicas de Amodei, LeCun e Altman.</p>
+  </div>
+</section>
+
+<svg class="flowline" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+  <line class="flow" x1="0" y1="30" x2="1200" y2="30" stroke="#D8D2C4" stroke-width="1.5"/>
+</svg>
+
+<!-- ============================================================ -->
+<!-- 11 — BRASIL x VALE + SÍNTESE -->
+<!-- ============================================================ -->
+<section class="section-alt">
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="sec-num">11</span><p class="eyebrow">Brasil × Vale · síntese</p></div>
+    <h2 class="reveal" style="font-size:clamp(32px,5vw,56px);max-width:18ch;margin-bottom:36px">O acesso virou commodity. A vantagem é a técnica.</h2>
+    <div class="grid g4" style="margin-bottom:36px">
+      <div class="stat reveal"><div class="num green">US$3,4bi</div><div class="lbl">investimento em IA no Brasil em 2026 (+30%), puxado por agentes.</div><div class="src">Fonte: IDC</div></div>
+      <div class="stat reveal"><div class="num blue">95,2%</div><div class="lbl">das organizações brasileiras planejam usar IA.</div><div class="src">Fonte: ABES</div></div>
+      <div class="stat reveal"><div class="num violet">R$23bi</div><div class="lbl">PBIA 2024–2028 — Plano Brasileiro de IA.</div><div class="src">Fonte: PBIA / Governo Federal</div></div>
+      <div class="stat reveal"><div class="num coral">+1,8–4,2 p.p.</div><div class="lbl">de IA no PIB brasileiro até 2030.</div><div class="src">Fonte: McKinsey Brasil</div></div>
+    </div>
+    <div class="grid g2" style="align-items:start;margin-bottom:36px">
+      <div class="stat reveal"><div class="num amber">45%+</div><div class="lbl">China lidera o open-source: 45%+ dos downloads dos modelos abertos top.</div><div class="src">Fonte: AI World, 2025</div></div>
+      <blockquote class="quote reveal full"><span class="mark">"</span>Services are the New Software<span class="mark">"</span> — venda o resultado, não a ferramenta.
+        <div class="quote-cite">— Sequoia Capital</div>
+      </blockquote>
+    </div>
+    <div class="reveal" style="background:var(--ink);color:var(--paper);border-radius:24px;padding:48px 44px">
+      <p class="eyebrow" style="color:var(--amber);margin-bottom:14px">O que o time faz a partir de segunda</p>
+      <h3 style="color:var(--paper);font-size:clamp(26px,4vw,40px);max-width:20ch;margin-bottom:24px">Trate o harness como código de produção.</h3>
+      <div class="grid g2">
+        <div>
+          <p style="color:#C9C3B6;margin-bottom:14px">→ <b style="color:var(--paper)">Versionar</b> <span class="mono">AGENTS.md</span>, skills e specs como qualquer artefato de engenharia — com review e histórico.</p>
+          <p style="color:#C9C3B6;margin-bottom:14px">→ <b style="color:var(--paper)">Preferir CLIs</b> (<span class="mono">psql/gh/aws</span>) a MCPs ruidosos quando o ganho é eficiência de tokens; reservar MCP para governança/multiusuário.</p>
+        </div>
+        <div>
+          <p style="color:#C9C3B6;margin-bottom:14px">→ <b style="color:var(--paper)">Plan mode + reasoning dosado</b>: alto no plano, baixo na execução. Validar plano, não diff.</p>
+          <p style="color:#C9C3B6;margin-bottom:14px">→ <b style="color:var(--paper)">Investir em memória</b> multicamada e nos padrões abertos (MCP/A2A). O acesso à IA é commodity; o domínio do harness, não.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- FOOTER -->
+<!-- ============================================================ -->
+<footer style="background:var(--ink);color:var(--paper);padding:64px 0 56px">
+  <div class="wrap">
+    <p class="eyebrow" style="color:var(--amber)">Fontes &amp; metodologia</p>
+    <div class="sources" style="margin-top:18px;columns:3;column-gap:48px">
+      <p><b>Adnan Masood / Medium</b> (abr/2026) — tese "Agent = Model + Harness".</p>
+      <p><b>NxCode</b> — "Harness Engineering 2026".</p>
+      <p><b>Andrej Karpathy</b> (jun/2025) — "Software 3.0"; context engineering (c/ Tobi Lütke).</p>
+      <p><b>Linux Foundation / AAIF</b> (09/12/2025) — MCP + goose + AGENTS.md sob governança neutra.</p>
+      <p><b>A2A (Linux Foundation)</b> — 150+ orgs; Signed Agent Cards v1.0.</p>
+      <p><b>MCP roadmap 2026</b> — Tasks (SEP-1686), statelessness, enterprise-readiness; 10k+ servidores, 97M downloads/mês.</p>
+      <p><b>NIST</b> (17/02/2026) — AI Agent Standards Initiative.</p>
+      <p><b>METR</b> (Time Horizon 1.1, 29/01/2026) — doubling ~89 dias; Opus 4.5 a 320 min.</p>
+      <p><b>Gartner</b> (mai/2026) — IDE opcional, multi-agente, 33% do software 2028, Guardian Agents, 40% cancelados.</p>
+      <p><b>IDC</b> (FutureScape 2026) — adoção 10x/1000x; US$1,3tri em 2029; Brasil US$3,4bi.</p>
+      <p><b>Mem0</b> (State of AI Agent Memory 2026) — long-term memory; Série A US$24M.</p>
+      <p><b>Letta</b> — sleep-time compute / consolidação em background.</p>
+      <p><b>Sakana AI</b> — Darwin Gödel Machine (20%→50% SWE-bench).</p>
+      <p><b>DeepMind</b> — AlphaEvolve.</p>
+      <p><b>OpenAI</b> — fim do SWE-bench Verified (23/02/2026); meta de inferência 100x; Codex sandbox.</p>
+      <p><b>codeant.ai / morphllm</b> — contaminação SWE-bench; SWE-bench Pro / Terminal-Bench.</p>
+      <p><b>Anthropic</b> — Opus/Sonnet 4.6 com 1M GA (mar/2026).</p>
+      <p><b>Paradigm / Fortune</b> (abr/2025) — Nous Research Série A US$50M @ US$1bi.</p>
+      <p><b>McKinsey Brasil</b> — IA +1,8–4,2 p.p. no PIB até 2030.</p>
+      <p><b>ABES</b> — 95,2% das organizações planejam IA; PBIA 2024–2028 R$23bi.</p>
+      <p><b>arXiv 2601.10338</b> — vulnerabilidades em skills (26,1% / 40,6%).</p>
+      <p><b>mariozechner</b> (ago/2025) — trade-off CLI vs MCP.</p>
+      <p><b>GitHub Ranking</b> (mai/2026) — OpenClaw ~375k stars.</p>
+      <p><b>Sequoia</b> — "Services are the New Software".</p>
+    </div>
+    <p class="eyebrow" style="color:var(--paper);margin-top:40px;border-top:1px solid #3A352C;padding-top:28px">Documento por Italo Domingues · italo@bossabox.com</p>
+  </div>
+</footer>
+
+<script>
+// progress bar
+const pb=document.getElementById('progress');
+addEventListener('scroll',()=>{const h=document.documentElement;
+  pb.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+'%';});
+// reveal on scroll
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
